@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Local AI · 把大模型装进手机，断网也能用</title>
+<meta name="description" content="Local AI 是原生安卓本地大模型应用：16 个开源模型一键下载，离线推理、离线 OCR、本地出图，玻璃科技风全横屏界面。">
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Sans+SC:wght@300;400;500;700;900&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* ===== 基础 ===== */
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#06080f; --bg2:#0b0f1a; --card:rgba(255,255,255,.045); --line:rgba(255,255,255,.10);
+  --ink:#eef1fb; --sub:#b7c0d8; --mute:#7d88a6;
+  --pink:#ff9ad5; --violet:#9b7cff; --mint:#5ff0c4;
+  --brand:linear-gradient(120deg,#ff9ad5,#9b7cff 60%,#6ee7ff);
+  --font:"Noto Sans SC","PingFang SC","HarmonyOS Sans SC","Microsoft YaHei",system-ui,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+html{scroll-behavior:smooth}
+body{
+  font-family:var(--font); background:var(--bg); color:var(--ink);
+-webkit-font-smoothing:antialiased; line-height:1.7; overflow-x:hidden;
+}
+/* 背景：两团极光 + 细网格 */
+body::before{
+  content:""; position:fixed; inset:-20% -10% auto -10%; height:120vh; z-index:-2; pointer-events:none;
+  background:
+    radial-gradient(48% 42% at 18% 8%, rgba(255,154,213,.20), transparent 62%),
+    radial-gradient(46% 40% at 82% 2%, rgba(155,124,255,.22), transparent 64%),
+    radial-gradient(40% 36% at 60% 62%, rgba(110,231,255,.10), transparent 70%),
+    linear-gradient(180deg,#0a0d18,#06080f 60%);
+}
+body::after{
+  content:""; position:fixed; inset:0; z-index:-1; pointer-events:none; opacity:.22;
+  background-image:linear-gradient(rgba(255,255,255,.055) 1px,transparent 1px),
+                   linear-gradient(90deg,rgba(255,255,255,.055) 1px,transparent 1px);
+  background-size:64px 64px;
+  mask-image:radial-gradient(80% 60% at 50% 0%,#000 20%,transparent 78%);
+}
+a{color:inherit;text-decoration:none}
+img{max-width:100%;display:block}
+
+/* ===== 导航 ===== */
+header{
+  position:sticky; top:0; z-index:50;
+backdrop-filter:blur(18px) saturate(150%); -webkit-backdrop-filter:blur(18px) saturate(150%);
+  background:rgba(8,10,18,.62); border-bottom:1px solid rgba(255,255,255,.07);
+}
+.nav{max-width:1180px;margin:0 auto;padding:12px 22px;display:flex;align-items:center;gap:26px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.3px}
+.logo .dot{
+  width:30px;height:30px;border-radius:9px;background:var(--brand);
+  box-shadow:0 6px 22px rgba(255,154,213,.35);
+}
+.logo .dot{display:grid;place-items:center;font-size:14px;color:#101321;font-weight:900}
+.nav nav{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
+.nav nav a{
+  padding:7px 13px;border-radius:10px;font-size:13.5px;color:var(--sub);
+  transition:.18s; white-space:nowrap;
+}
+.nav nav a:hover{color:#fff;background:rgba(255,255,255,.06)}
+.nav nav a.on{color:#fff;background:rgba(255,255,255,.10);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.nav .get{
+  padding:8px 16px;border-radius:11px;font-size:13px;font-weight:600;color:#0b0e18;
+background:var(--brand); box-shadow:0 8px 24px rgba(155,124,255,.28)
+}
+
+/* ===== 通用容器 ===== */
+main{max-width:1180px;margin:0 auto;padding:0 22px 90px}
+.page{display:none;animation:rise .5s cubic-bezier(.2,.7,.2,1) both}
+.page.on{display:block}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.eyebrow{
+  font-family:var(--mono);font-size:11.5px;letter-spacing:.28em;text-transform:uppercase;
+  color:var(--pink);opacity:.85;margin-bottom:14px
+}
+h1{font-size:clamp(32px,5.2vw,60px);line-height:1.14;font-weight:900;letter-spacing:-.5px}
+h2{font-size:clamp(22px,3vw,32px);font-weight:800;letter-spacing:-.2px;line-height:1.3}
+h3{font-size:16.5px;font-weight:700}
+.lead{color:var(--sub);font-size:clamp(14px,1.6vw,16.5px);max-width:62ch}
+.grad{background:var(--brand);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sect{padding:74px 0 0}
+.sect-head{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin-bottom:26px;flex-wrap:wrap}
+.card{
+  background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px;
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  box-shadow:0 22px 60px -30px rgba(0,0,0,.9);
+}
+.grid{display:grid;gap:16px}
+.g3{grid-template-columns:repeat(3,1fr)}
+.g2{grid-template-columns:repeat(2,1fr)}
+.g4{grid-template-columns:repeat(4,1fr)}
+.tag{
+  display:inline-flex;align-items:center;gap:6px;font-size:11.5px;padding:4px 10px;border-radius:999px;
+  border:1px solid rgba(255,255,255,.14);color:var(--sub);background:rgba(255,255,255,.04)
+}
+.tag.mint{color:#0b1a16;background:var(--mint);border-color:transparent;font-weight:700}
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  padding:12px 22px;border-radius:13px;font-weight:700;font-size:14.5px;cursor:pointer;border:0;
+  transition:transform .16s, box-shadow .16s, background .16s;
+}
+.btn:hover{transform:translateY(-1px)}
+.btn-p{background:var(--brand);color:#0b0e18;box-shadow:0 14px 34px -12px rgba(255,154,213,.55)}
+.btn-g{background:rgba(255,255,255,.06);color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+
+/* ===== 首页 hero ===== */
+.hero{padding:56px 0 8px;display:grid;grid-template-columns:1.05fr .95fr;gap:40px;align-items:center}
+.hero .cta{display:flex;gap:12px;margin-top:26px;flex-wrap:wrap}
+.hero .facts{display:flex;gap:26px;margin-top:30px;flex-wrap:wrap}
+.fact b{display:block;font-size:24px;font-weight:900;letter-spacing:-.5px}
+.fact span{font-size:12px;color:var(--mute)}
+.shot{
+  position:relative;border-radius:18px;overflow:hidden;border:1px solid rgba(255,255,255,.14);
+  box-shadow:0 40px 90px -40px rgba(155,124,255,.55), 0 0 0 1px rgba(0,0,0,.4) inset;
+}
+.shot img{width:100%}
+.shot::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(180deg,transparent 60%,rgba(6,8,15,.55));
+}
+.shot .cap{
+  position:absolute;left:14px;bottom:12px;font-size:11.5px;color:#dfe5f7;
+  background:rgba(8,11,20,.6);border:1px solid var(--line);padding:5px 10px;border-radius:999px;
+backdrop-filter:blur(8px)
+}
+.marquee{display:flex;gap:10px;flex-wrap:wrap;margin-top:26px}
+.marquee span{font-size:12px;color:var(--mute);border:1px dashed rgba(255,255,255,.14);padding:5px 10px;border-radius:9px}
+
+/* ===== 功能 ===== */
+.feat .ico{
+  width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font-size:18px;
+  background:rgba(255,255,255,.06);border:1px solid var(--line);margin-bottom:14px
+}
+.feat p{color:var(--sub);font-size:13.5px;margin-top:8px}
+.feat ul{margin-top:10px;padding-left:16px;color:var(--mute);font-size:12.5px}
+.feat li{margin:3px 0}
+
+/* ===== 模型表 ===== */
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.chip{
+  padding:7px 14px;border-radius:11px;font-size:12.5px;cursor:pointer;
+  border:1px solid rgba(255,255,255,.13);background:rgba(255,255,255,.04);color:var(--sub)
+}
+.chip.on{color:#0b0e18;background:var(--mint);border-color:transparent;font-weight:700}
+.mrow{
+  display:grid;grid-template-columns:44px 1.4fr 1fr .8fr .8fr auto;gap:14px;align-items:center;
+padding:14px 16px;border:1px solid var(--line);border-radius:16px;background:var(--card);margin-bottom:10px
+}
+.mrow .q{
+  width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font-weight:800;
+  background:linear-gradient(160deg,rgba(155,124,255,.35),rgba(255,154,213,.18));border:1px solid var(--line)
+}
+.mrow .nm{font-weight:700;font-size:14px}
+.mrow .vd{font-size:11.5px;color:var(--mute)}
+.mrow .meta{font-size:12px;color:var(--sub);font-family:var(--mono)}
+.mrow .go{
+  font-size:12.5px;font-weight:700;padding:8px 14px;border-radius:10px;cursor:pointer;
+  background:rgba(255,255,255,.07);border:1px solid var(--line);color:var(--ink)
+}
+.mrow .go:hover{background:rgba(255,255,255,.13)}
+
+/* ===== 体验版 ===== */
+.demo-wrap{display:grid;grid-template-columns:320px 1fr;gap:16px;align-items:start}
+.panel{padding:16px}
+.panel h4{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--mute);margin-bottom:12px}
+.mpick{
+  display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:13px;cursor:pointer;
+border:1px solid rgba(255,255,255,.10);background:rgba(255,255,255,.03);margin-bottom:8px;transition:.16s
+}
+.mpick:hover{background:rgba(255,255,255,.07)}
+.mpick.on{border-color:rgba(95,240,196,.55);background:rgba(95,240,196,.10)}
+.mpick .q{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-weight:800;font-size:12px;background:rgba(255,255,255,.08)}
+.mpick .t{font-size:13px;font-weight:600}
+.mpick .s{font-size:11px;color:var(--mute)}
+.loadbar{height:5px;border-radius:99px;background:rgba(255,255,255,.09);overflow:hidden;margin-top:10px}
+.loadbar i{display:block;height:100%;width:0;background:var(--brand);transition:width .25s}
+.hint{font-size:11.5px;color:var(--mute);margin-top:10px;line-height:1.6}
+
+.chatbox{display:flex;flex-direction:column;height:min(560px,72vh);min-height:420px}
+.chat-top{
+  display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line);
+  font-size:12.5px;color:var(--sub)
+}
+.dot-live{width:7px;height:7px;border-radius:99px;background:var(--mint);box-shadow:0 0 0 4px rgba(95,240,196,.16)}
+.msgs{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px;scrollbar-width:thin}
+.msg{max-width:78%;font-size:13.5px;line-height:1.75;padding:11px 14px;border-radius:15px;white-space:pre-wrap;word-break:break-word}
+.msg.ai{background:rgba(255,255,255,.06);border:1px solid var(--line);border-bottom-left-radius:5px;align-self:flex-start}
+.msg.me{background:linear-gradient(135deg,rgba(255,154,213,.28),rgba(155,124,255,.28));border:1px solid rgba(255,255,255,.16);align-self:flex-end;border-bottom-right-radius:5px}
+.think{
+  font-size:12px;color:var(--mute);border-left:2px solid rgba(255,255,255,.16);padding-left:10px;margin-bottom:8px;
+  display:none;white-space:pre-wrap
+}
+.think.on{display:block}
+.typing{display:inline-block;width:7px;height:14px;background:var(--mint);vertical-align:-2px;animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:0}}
+.chat-in{display:flex;gap:10px;padding:12px;border-top:1px solid var(--line)}
+.chat-in input{
+  flex:1;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:12px;
+padding:11px 14px;color:var(--ink);font-size:13.5px;font-family:inherit;outline:none
+}
+.chat-in input:focus{border-color:rgba(95,240,196,.5)}
+.send{width:44px;border-radius:12px;background:var(--mint);color:#08130f;border:0;font-size:17px;cursor:pointer}
+.chat-meta{font-size:11px;color:var(--mute);padding:0 14px 12px;display:flex;gap:12px;flex-wrap:wrap}
+.sugg{display:flex;gap:8px;flex-wrap:wrap;padding:0 14px 12px}
+.sugg button{
+  font-size:12px;padding:6px 11px;border-radius:999px;cursor:pointer;color:var(--sub);
+  background:rgba(255,255,255,.04);border:1px solid var(--line)
+}
+.sugg button:hover{color:#fff;background:rgba(255,255,255,.09)}
+
+/* 出图 */
+.art-wrap{display:grid;grid-template-columns:1fr 320px;gap:16px}
+#artCanvas{width:100%;border-radius:16px;border:1px solid var(--line);display:block;background:#0a0d16}
+.art-side input[type=text]{
+  width:100%;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:12px;
+  padding:11px 14px;color:var(--ink);font-size:13px;font-family:inherit;outline:none;margin-bottom:10px
+}
+.art-side .row{display:flex;gap:8px;flex-wrap:wrap}
+.art-side .note{font-size:11.5px;color:var(--mute);margin-top:12px;line-height:1.7}
+.tagline{font-family:var(--mono);font-size:11.5px;color:var(--mute);margin-top:10px;word-break:break-all}
+
+/* ===== 下载 ===== */
+.dl{display:grid;grid-template-columns:1.1fr .9fr;gap:26px;align-items:start}
+.dl .num{font-family:var(--mono);font-size:12px;color:var(--mute)}
+.kv{display:flex;justify-content:space-between;gap:14px;padding:10px 0;border-bottom:1px dashed rgba(255,255,255,.09);font-size:13px}
+.kv span:first-child{color:var(--mute)}
+details{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--card);margin-bottom:10px}
+summary{cursor:pointer;font-weight:600;font-size:14px;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"＋ ";color:var(--pink)}
+details[open] summary::before{content:"－ "}
+details p{color:var(--sub);font-size:13px;margin-top:10px}
+footer{
+  border-top:1px solid rgba(255,255,255,.08);padding:30px 22px 46px;text-align:center;color:var(--mute);font-size:12px
+}
+footer b{color:var(--sub)}
+
+@media (max-width:980px){
+  .hero,.demo-wrap,.art-wrap,.dl{grid-template-columns:1fr}
+  .g3,.g4{grid-template-columns:repeat(2,1fr)}
+  .mrow{grid-template-columns:40px 1fr auto;row-gap:6px}
+  .mrow .meta:nth-of-type(1),.mrow .meta:nth-of-type(2){display:none}
+}
+@media (max-width:620px){
+  .nav{gap:12px;padding:10px 14px}
+  .nav nav a{padding:6px 9px;font-size:12.5px}
+  .nav .get{display:none}
+  .g3,.g4,.g2{grid-template-columns:1fr}
+  main{padding:0 14px 70px}
+  .chatbox{height:64vh}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="nav">
+    <a class="logo" href="#home"><span class="dot">AI</span><span>Local AI</span></a>
+    <nav>
+      <a href="#home" data-nav="home">首页</a>
+      <a href="#features" data-nav="features">功能</a>
+      <a href="#models" data-nav="models">模型库</a>
+      <a href="#demo" data-nav="demo">体验版</a>
+      <a href="#download" data-nav="download">下载</a>
+    </nav>
+    <a class="get" href="#demo">在线体验</a>
+  </div>
+</header>
+
+<main>
+
+<!-- ===== 视图：首页 ===== -->
+<section class="page" id="home">
+  <div class="hero">
+    <div>
+      <div class="eyebrow">On-device · Private · Offline</div>
+      <h1>把大模型<br><span class="grad">装进你自己的手机</span></h1>
+      <p class="lead" style="margin-top:18px">
+        Local AI 是一款原生安卓应用：把 Qwen3、Gemma、Llama 这些开源模型下载到手机上，
+        推理全在本机跑。不联网能用，对话不出手机，不花一分钱 API 费。
+      </p>
+      <div class="cta">
+        <a class="btn btn-p" href="#demo">▶ 直接体验</a>
+        <a class="btn btn-g" href="#download">下载 APK</a>
+      </div>
+      <div class="facts">
+        <div class="fact"><b>9</b><span>已验证模型</span></div>
+        <div class="fact"><b>0</b><span>联网依赖</span></div>
+        <div class="fact"><b>100%</b><span>数据留在本机</span></div>
+      </div>
+      <div class="marquee">
+        <span>LiteRT-LM</span><span>MediaPipe GenAI</span><span>Qwen3</span>
+        <span>Gemma 3</span><span>离线 OCR</span><span>本地出图</span><span>情感驱动</span>
+      </div>
+    </div>
+    <div>
+      <div class="shot">
+        <img src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/DtE8bxYgyotEo5xQacscALp6n7N" alt="Local AI 模型广场界面">
+<span class="cap">模型广场 · 横屏全屏</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="sect">
+    <div class="sect-head">
+      <div>
+        <div class="eyebrow">Why local</div>
+        <h2>为什么要在手机上跑模型</h2>
+      </div>
+      <p class="lead" style="max-width:38ch">云端 AI 每次提问都要把内容传出去，还要按 token 计费。本地推理把这两件事同时解决。</p>
+    </div>
+    <div class="grid g3">
+      <div class="card feat"><div class="ico">🔒</div><h3>对话不出手机</h3><p>模型权重和聊天记录都放在应用私有目录，飞行模式也能继续聊。断电断网，数据都还在你手里。</p></div>
+      <div class="card feat"><div class="ico">⚡</div><h3>不用等网络</h3><p>没有排队、没有限流、没有 429。首字延迟取决于芯片，通常一秒出头就开始出字。</p></div>
+      <div class="card feat"><div class="ico">💸</div><h3>零 API 成本</h3><p>下载一次，之后随便问。写稿、改名、翻译、总结，不会因为用量涨账单。</p></div>
+    </div>
+  </div>
+
+  <div class="sect">
+    <div class="grid g2">
+      <div class="shot"><img src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/OMRibifhboiR3nxHMsUccV8nnSV" alt="对话界面"><span class="cap">对话 · 横屏沉浸</span></div>
+      <div class="shot"><img src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/ZiDCbVp0aom423x5KAkcCEELnHg" alt="创作工作台"><span class="cap">创作工作台</span></div>
+</div>
+  </div>
+</section>
+
+<!-- ===== 视图：功能 ===== -->
+<section class="page" id="features">
+  <div class="sect" style="padding-top:26px">
+    <div class="eyebrow">Capabilities</div>
+    <h1 style="font-size:clamp(28px,4vw,44px)">不只是个聊天框</h1>
+    <p class="lead" style="margin-top:14px">模型、人格、附件、出图、下载管理，全部围绕「一台离线的手机」重新做了一遍。</p>
+  </div>
+
+  <div class="sect" style="padding-top:34px">
+    <div class="grid g2">
+      <div class="card feat">
+        <div class="ico">💗</div>
+        <h3>情感驱动人格</h3>
+        <p>开启后回复带情绪：开心、心疼、害羞、委屈、担心，强度随亲密度和你的情绪浮动。遇到自伤、违法、伤人的话题会先拦下来。</p>
+        <ul><li>人格设定按模型上下文自动精简，不会撑爆 prompt</li><li>可以随时查看「实际注入的设定」原文</li></ul>
+      </div>
+      <div class="card feat">
+        <div class="ico">📎</div>
+        <h3>附件与离线 OCR</h3>
+        <p>图片最大 32MB、文本最大 8MB，直接丢进对话。发图片时先在本地做中文 OCR，把识别到的文字一起送给模型。</p>
+        <ul><li>OCR 模型打进 APK，不联网也能识别</li><li>识别不到字会如实说明，不瞎编</li></ul>
+      </div>
+      <div class="card feat">
+        <div class="ico">🎨</div>
+        <h3>创作工作台</h3>
+        <p>一句话想法，本机模型产出出图提示词、短视频分镜、成稿文案。支持复制、导出，提示词可以直接喂给任意绘图工具。</p>
+<ul><li>图片 / 视频 / 文案三种模式</li><li>不联网、不填 Key</li></ul>
+      </div>
+      <div class="card feat">
+        <div class="ico">🖼️</div>
+        <h3>本地出图（无 Key）</h3>
+        <p>本机模型当美术指导，输出极简绘图 DSL（底、光斑、圆、方、三角、线），再由手机自己渲染成 1024×1024 的图。</p>
+        <ul><li>抽象海报风格，不是照片级写实</li><li>存到相册 Pictures/Local AI</li></ul>
+      </div>
+      <div class="card feat">
+        <div class="ico">🌐</div>
+        <h3>在线模型库</h3>
+        <p>自动同步 Hugging Face 的 LiteRT 社区仓库，官方上新会自动出现在列表里，附带真实体积与上下文长度。</p>
+        <ul><li>每 12 小时自动检查一次</li><li>可以手动「刷新模型库」</li></ul>
+      </div>
+      <div class="card feat">
+        <div class="ico">⬇️</div>
+        <h3>后台下载 + 通知</h3>
+        <p>六线程分段下载，支持断点续传与线路测速。退到后台、锁屏也继续跑，通知栏看进度，一键全部取消。</p>
+        <ul><li>前台服务 + 唤醒锁，息屏不掐网</li><li>完成后自动校验并合并</li></ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="sect">
+    <div class="sect-head">
+      <div><div class="eyebrow">Interface</div><h2>横屏玻璃，全屏沉浸</h2></div>
+      <p class="lead" style="max-width:36ch">锁横屏、隐藏系统栏，左侧竖排导航，内容区居中收窄，平板和手机都是同一套。</p>
+</div>
+    <div class="shot"><img src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/TbgAbV2Dno24quxKBzecbGwBnSb" alt="设置页"><span class="cap">我的 · 人格与推理参数</span></div>
+  </div>
+</section>
+
+<!-- ===== 视图：模型库 ===== -->
+<section class="page" id="models">
+  <div class="sect" style="padding-top:26px">
+    <div class="eyebrow">Model zoo</div>
+    <h1 style="font-size:clamp(28px,4vw,44px)">16 个模型，双引擎全部跑得动</h1>
+    <p class="lead" style="margin-top:14px">体积从 159MB 到 3.7GB。内存 6GB 以下先试 Qwen2.5 0.5B 或 Gemma 3 270M，8GB 以上可以上 1.5B–2B。全部是 .task 格式，跟当前推理引擎对得上。</p>
+  </div>
+  <div class="sect" style="padding-top:28px">
+    <div class="filters" id="filters"></div>
+    <div id="modelList"></div>
+    <p class="hint" style="margin-top:14px">* 体积为仓库实测大小，量化版本不同会略有浮动。下载在应用内完成，本页只做展示。</p>
+  </div>
+</section>
+
+<!-- ===== 视图：体验版 ===== -->
+<section class="page" id="demo">
+  <div class="sect" style="padding-top:26px">
+    <div class="eyebrow">Live demo</div>
+    <h1 style="font-size:clamp(28px,4vw,44px)">先在这儿试试手感</h1>
+<p class="lead" style="margin-top:14px">
+      下面是网页模拟版：界面、交互、出图流程和真机一致，但推理是预置的回答，不是真的模型。
+      装到手机上才是真正的端侧推理。
+    </p>
+  </div>
+
+  <!-- 对话体验 -->
+  <div class="sect" style="padding-top:30px">
+    <div class="demo-wrap">
+      <div class="card panel">
+        <h4>选择模型</h4>
+        <div id="modelPick"></div>
+        <div class="loadbar"><i id="loadFill"></i></div>
+        <div class="hint" id="loadHint">点一个模型开始「加载」，模拟真机的加载过程。</div>
+        <div class="hint" style="margin-top:14px;border-top:1px dashed rgba(255,255,255,.1);padding-top:12px">
+          真机上这一步会把权重读进内存，之后完全离线。这里的进度条只是动画。
+        </div>
+      </div>
+
+      <div class="card chatbox">
+        <div class="chat-top">
+          <span class="dot-live"></span>
+          <span id="curModel">未加载模型</span>
+          <span style="margin-left:auto" class="tag" id="tokTag">待机</span>
+        </div>
+        <div class="msgs" id="msgs"></div>
+        <div class="sugg" id="sugg"></div>
+        <div class="chat-in">
+          <input id="ask" placeholder="问点什么…（先加载一个模型）" disabled>
+<button class="send" id="sendBtn" disabled>➤</button>
+        </div>
+        <div class="chat-meta">
+          <span>思考过程可展开</span><span>本地推理 · 不上传</span><span>体验版为模拟输出</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 本地出图体验 -->
+  <div class="sect" style="padding-top:12px">
+    <div class="sect-head">
+      <div><div class="eyebrow">Local art</div><h2>本地出图，真的能出</h2></div>
+      <p class="lead" style="max-width:40ch">这一段不是模拟：同一个提示词永远得到同一张图，配色由关键词决定，全部在你的浏览器里画出来。</p>
+    </div>
+    <div class="art-wrap">
+      <div><canvas id="artCanvas" width="640" height="640"></canvas></div>
+      <div class="card art-side">
+        <input type="text" id="artPrompt" value="雨夜霓虹街头的少女侧脸，赛博朋克，电影感布光">
+        <div class="row">
+          <button class="btn btn-p" id="artGo">生成一张</button>
+          <button class="btn btn-g" id="artSave">保存 PNG</button>
+        </div>
+        <div class="note">
+          真机上的流程：本机 LLM 先输出绘图指令 → 解析容错 → 手机 Canvas 渲染 1024×1024 → 存相册。
+          如果模型给出的指令不够，会走程序化兜底，保证「一定出得来图」。
+</div>
+        <div class="tagline" id="artTag">等待生成…</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 视图：下载 ===== -->
+<section class="page" id="download">
+  <div class="sect" style="padding-top:26px">
+    <div class="eyebrow">Download</div>
+    <h1 style="font-size:clamp(28px,4vw,44px)">装在手机上才算数</h1>
+    <p class="lead" style="margin-top:14px">APK 直接安装，不需要 Root、不需要谷歌服务、不需要填任何 Key。</p>
+  </div>
+
+  <div class="sect" style="padding-top:30px">
+    <div class="dl">
+      <div class="card">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px">
+          <span class="tag mint">v2.2.2</span>
+          <span class="num">versionCode 24</span>
+          <span class="num">· 36 MB</span>
+        </div>
+        <div class="kv"><span>系统要求</span><span>Android 8.0 及以上（arm64）</span></div>
+        <div class="kv"><span>推理引擎</span><span>MediaPipe + LiteRT-LM 双引擎</span></div>
+        <div class="kv"><span>屏幕</span><span>锁横屏，全屏沉浸</span></div>
+        <div class="kv"><span>权限</span><span>网络（仅下载模型）、通知</span></div>
+<div class="kv" style="border:0"><span>数据</span><span>全部留在本机</span></div>
+        <p class="hint" style="margin-top:16px">
+          点开即可安装。首次打开是空模型状态，
+          去「模型广场」下一个小的先跑通，再换大模型。
+        </p>
+        <div style="display:flex;gap:10px;margin-top:18px;flex-wrap:wrap">
+          <a class="btn btn-p" href="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/Anj1bV1Glo2R7FxngQqc9Il5nnd" download="Local AI-2.2.2.apk">⬇ 下载 APK · 36 MB</a>
+          <button class="btn btn-g" id="copyLink">复制下载链接</button>
+        </div>
+        <p class="hint" style="margin-top:10px">
+          手机浏览器打开本页点按钮即可下载。若提示「无法下载此类型文件」，
+          改用 Chrome / Edge，或在文件管理里把 .bin 后缀改回 .apk；
+          安装时系统会问「是否允许安装未知来源应用」，允许即可。
+        </p>
+      </div>
+
+      <div>
+        <div class="sect" style="padding:0 0 16px"><h3 style="color:var(--sub)">最近更新（非必要不写入）</h3></div>
+        <details open>
+          <summary>2.1.0 · 模型全部换成能跑的</summary>
+          <p>.litertlm 用的是 HuggingFace tokenizer，引擎只认 SentencePiece，加载必报错。目录有 9 个可用的 .task 模型，在线库也过滤掉 .litertlm。</p>
+</details>
+        <details>
+          <summary>2.0.4 · 修「文件损坏」</summary>
+          <p>下载完成后按文件头校验内容（LITERTLM / PK），坏文件自动清除并改用单线程重下；修正把 .litertlm 误判为损坏的问题。</p>
+        </details>
+        <details>
+          <summary>2.0.3 · 换图标</summary>
+          <p>启动图标换成粉色插画，五档密度等比缩放、不裁切。</p>
+        </details>
+        <details>
+          <summary>2.0.2 · 全屏沉浸</summary>
+          <p>隐藏状态栏与导航栏，边缘下滑可临时唤出；刘海屏用满整块屏幕。</p>
+        </details>
+        <details>
+          <summary>2.0.1 · 修「用不了」</summary>
+          <p>修掉导航栏吃满整屏导致内容区宽度为 0 的问题；模型广场首屏可直接看到模型卡；玻璃加深保证文字可读。</p>
+        </details>
+        <details>
+          <summary>2.0.0 · 横屏 + 壁纸</summary>
+          <p>锁横屏、左侧竖排导航、自定义壁纸、宽屏两列。</p>
+        </details>
+        <div class="sect" style="padding:26px 0 12px"><h3 style="color:var(--sub)">常见问题</h3></div>
+        <details>
+          <summary>为什么回答速度比云端慢？</summary>
+          <p>手机芯片的算力和显卡不是一个量级。1.7B 模型在中端机上大约每秒 8–15 字，够用来写作和整理，追求秒回就选 135M 的小模型。</p>
+        </details>
+        <details>
+          <summary>下载模型要多大空间？</summary>
+<p>最小 135MB，最大 3GB 左右。建议留出模型体积两倍的可用空间，合并与校验时会有临时占用。</p>
+        </details>
+        <details>
+          <summary>真的完全不联网吗？</summary>
+          <p>推理完全离线。只有两处用网：下载模型、检查模型库更新。两处都可以不用——用数据线把 .task 文件导进去也能跑。</p>
+        </details>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <b>Local AI</b> · 端侧大模型客户端 · 本页为产品介绍与模拟体验，模型推理由手机本地完成
+</footer>
+
+<script>
+/* ================= 路由 ================= */
+const pages = ['home','features','models','demo','download'];
+function route(){
+  let h = (location.hash || '#home').slice(1);
+  if(!pages.includes(h)) h = 'home';
+  document.querySelectorAll('.page').forEach(p=>p.classList.toggle('on', p.id===h));
+  document.querySelectorAll('[data-nav]').forEach(a=>a.classList.toggle('on', a.dataset.nav===h));
+  window.scrollTo({top:0,behavior:'instant'});
+  if(h==='demo') drawArt(true);
+}
+window.addEventListener('hashchange', route);
+
+/* ================= 模型库 ================= */
+const MODELS = [
+  {n:'Qwen3 4B Instruct', v:'阿里通义 · 4B · INT4 · LiteRT-LM', s:'2.5 GB', mem:'8GB', ctx:'4096', tag:['中文','旗舰'], q:'Q'},
+{n:'Qwen3 1.7B', v:'阿里通义 · 1.7B · INT4 · LiteRT-LM', s:'1.6 GB', mem:'6GB', ctx:'2048', tag:['中文','均衡'], q:'Q'},
+  {n:'Qwen3 0.6B', v:'阿里通义 · 0.6B · INT8 · LiteRT-LM', s:'585 MB', mem:'3GB', ctx:'2048', tag:['轻量','中文'], q:'Q'},
+  {n:'Qwen3 4B', v:'阿里通义 · 4B · INT4 · LiteRT-LM', s:'2.1 GB', mem:'8GB', ctx:'4096', tag:['中文','推理','旗舰'], q:'Q'},
+  {n:'Qwen3 8B', v:'阿里通义 · 8B · INT4 · LiteRT-LM', s:'4.6 GB', mem:'12GB', ctx:'4096', tag:['中文','旗舰'], q:'Q'},
+  {n:'Qwen2.5 1.5B', v:'阿里通义 · 1.5B · Q8', s:'1.5 GB', mem:'6GB', ctx:'4096', tag:['中文','均衡'], q:'Q'},
+  {n:'Qwen2.5 0.5B', v:'阿里通义 · 0.5B · Q8', s:'521 MB', mem:'3GB', ctx:'1280', tag:['轻量','中文'], q:'Q'},
+  {n:'DeepSeek-R1 1.5B', v:'深度求索 · 1.5B · Q8', s:'1.7 GB', mem:'6GB', ctx:'1280', tag:['推理','中文'], q:'D'},
+  {n:'Gemma 4 E2B', v:'Google · 2B · INT4 · LiteRT-LM', s:'2.3 GB', mem:'8GB', ctx:'4096', tag:['通用','均衡'], q:'G'},
+  {n:'Gemma 4 E4B', v:'Google · 4B · INT4 · LiteRT-LM', s:'3.2 GB', mem:'10GB', ctx:'4096', tag:['通用','旗舰'], q:'G'},
+{n:'Phi-4 mini 3.8B', v:'Microsoft · 3.8B · Q8', s:'3.6 GB', mem:'10GB', ctx:'4096', tag:['推理','旗舰'], q:'P'},
+  {n:'Spark X2.5 4B', v:'讯飞星火 · 4B · INT4 · LiteRT-LM', s:'2.3 GB', mem:'8GB', ctx:'4096', tag:['中文','均衡'], q:'S'},
+  {n:'LFM3 1.7B', v:'Liquid AI · 1.7B · INT4 · LiteRT-LM', s:'1.3 GB', mem:'5GB', ctx:'2048', tag:['通用','轻量'], q:'L'},
+  {n:'MNN Pocket 0.3B', v:'阿里 MNN · 0.3B · INT8 · LiteRT-LM', s:'305 MB', mem:'3GB', ctx:'2048', tag:['轻量','极速'], q:'M'},
+  {n:'TinyLlama 1.1B', v:'社区 · 1.1B · Q8', s:'1.1 GB', mem:'4GB', ctx:'1280', tag:['轻量','通用'], q:'T'},
+  {n:'SmolLM 135M', v:'HuggingFace · 135M · Q8', s:'159 MB', mem:'2GB', ctx:'1280', tag:['轻量','极速'], q:'S'}
+];
+const FILTERS = ['全部','轻量','中文','推理','旗舰','通用','极速','均衡'];
+let curFilter = '全部';
+function renderModels(){
+  const f = document.getElementById('filters');
+  f.innerHTML = FILTERS.map(x=>`<button class="chip ${x===curFilter?'on':''}" data-f="${x}">${x}</button>`).join('');
+  f.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{curFilter=b.dataset.f;renderModels();});
+const list = MODELS.filter(m=>curFilter==='全部'||m.tag.includes(curFilter));
+  document.getElementById('modelList').innerHTML = list.map(m=>`
+    <div class="mrow">
+      <div class="q">${m.q}</div>
+      <div><div class="nm">${m.n}</div><div class="vd">${m.v}</div></div>
+      <div class="meta">${m.s}</div>
+      <div class="meta">内存 ${m.mem}</div>
+      <div class="meta">ctx ${m.ctx}</div>
+      <button class="go">下载</button>
+    </div>`).join('');
+  document.querySelectorAll('.mrow .go').forEach(b=>b.onclick=()=>{
+    b.textContent='体验版不可下载';
+    setTimeout(()=>b.textContent='下载',1800);
+  });
+}
+
+/* ================= 体验版：模型加载 ================= */
+const PICK = [
+  {id:'q4', n:'Qwen3 4B Instruct', s:'2.5 GB · 需要 8GB 内存', speed:26},
+  {id:'q17', n:'Qwen3 1.7B', s:'1.6 GB · 需要 5GB 内存', speed:14},
+  {id:'sm', n:'SmolLM 135M', s:'159 MB · 需要 2GB 内存', speed:5}
+];
+let curModel = null, loading = false;
+
+function renderPick(){
+  document.getElementById('modelPick').innerHTML = PICK.map(m=>`
+    <div class="mpick ${curModel&&curModel.id===m.id?'on':''}" data-m="${m.id}">
+<div class="q">${m.n[0]}</div>
+      <div><div class="t">${m.n}</div><div class="s">${m.s}</div></div>
+    </div>`).join('');
+  document.querySelectorAll('.mpick').forEach(el=>el.onclick=()=>startLoad(el.dataset.m));
+}
+function startLoad(id){
+  if(loading) return;
+  const m = PICK.find(x=>x.id===id);
+  loading = true;
+  curModel = null;
+  document.getElementById('ask').disabled = true;
+  document.getElementById('sendBtn').disabled = true;
+  document.getElementById('curModel').textContent = '正在加载 ' + m.n + '…';
+  document.getElementById('loadHint').textContent = '加载中：把权重读进内存、初始化推理会话…';
+  const fill = document.getElementById('loadFill');
+  let p = 0;
+  const t = setInterval(()=>{
+    p += Math.random()*16 + 6;
+    if(p >= 100){
+      p = 100; clearInterval(t);
+      loading = false; curModel = m;
+      document.getElementById('curModel').textContent = m.n + ' · 已加载';
+      document.getElementById('loadHint').textContent = '加载完成，可以开始对话。真机上这一步之后就是纯离线推理。';
+      document.getElementById('ask').disabled = false;
+document.getElementById('ask').placeholder = '问点什么…';
+      document.getElementById('sendBtn').disabled = false;
+      document.getElementById('tokTag').textContent = '就绪';
+      renderPick();
+      pushAI('模型已加载：' + m.n + '\n现在问它点什么吧。体验版只能回答预设的几类问题——真机上它是真正的端侧模型。', null, false);
+    }
+    fill.style.width = p + '%';
+  }, 160);
+}
+
+/* ================= 体验版：对话 ================= */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function hashStr(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
+
+const KB = [
+  {k:['你好','hi','hello','在吗','嗨'], a:'我在。这台手机上的模型已经完全跑在本地，没有一根网线参与。\n想聊什么？写作、翻译、整理思路、改代码都可以。'},
+  {k:['你是谁','介绍','什么模型','哪个模型'], a:'我是跑在这台手机上的开源模型。权重存在应用私有目录里，对话记录也不出门。\n现在这套客户端内置了 16 个模型，从 135M 到 9B，按你手机的算力挑就行。'},
+  {k:['离线','联网','隐私','上传','安全'], a:'推理完全离线，飞行模式照样能聊。\n只有两处会用到网络：下载模型权重、检查模型库更新。聊天内容从头到尾没有离开过设备。'},
+{k:['多大','内存','配置','手机','卡不卡','速度'], a:'挑模型的粗略标准：\n· 6GB 内存：135M–1.7B，流畅\n· 8GB：可以上 4B，4B INT4 大约占 2.5GB\n· 12GB 以上：9B 也能跑\n中端机上 1.7B 大约每秒 8–15 字，够写稿和整理，不适合当实时客服。'},
+  {k:['图','画','出图','绘画','插画'], a:'本地出图走的是「模型当美术指导」这条路：本机 LLM 先输出极简绘图指令，再由手机 Canvas 渲染成 1024×1024 的图。\n风格偏抽象海报，不是照片级写实——手机上跑扩散模型还不现实。\n上面那个「本地出图」区块是真的能出图的，去试试。'},
+  {k:['情感','人格','情绪','女友','陪伴'], a:'开启情感驱动后，回复会带情绪和亲密度：开心、心疼、害羞、委屈、担心都有，强度会随对话推进变化。\n遇到自伤、违法、伤人的话题会先拦下来，这个不能关。'},
+  {k:['附件','图片','ocr','文件','截图'], a:'图片最大 32MB、文本最大 8MB。发图片时会先在本地做中文 OCR，把识别出来的文字一起交给模型。\n识别不到文字会直说，不会硬编。'},
+  {k:['下载','安装','apk','装'], a:'安装包 43MB，Android 8.0 以上，arm64。装完是空模型状态，先去模型广场下个小的跑通流程。\n下载支持断点续传，退到后台也会继续，通知栏能看进度。'},
+  {k:['横屏','全屏','界面','壁纸'], a:'整块界面锁横屏、隐藏系统栏，左侧竖排导航，内容区居中收窄。壁纸可以在设置里换。'}
+];
+const FALLBACK = [
+  '这个问题体验版答不了——网页里只有几条预设回答，没有真的模型在跑。\n装到手机上，接的是真正的端侧模型，可以按你自己的话回答。',
+  '体验版的理解能力就到这里了。真机上的模型会先「思考」再出字，遇到推理性问题还会把思考过程折叠在回复上方。',
+  '我没法在网页里真的推理。你可以试试上面那几个示例问题，或者切到「本地出图」——那个是真的在画。'
+];
+
+const msgsEl = document.getElementById('msgs');
+function bubble(text, who){
+const d = document.createElement('div');
+  d.className = 'msg ' + who;
+  d.textContent = text;
+  msgsEl.appendChild(d);
+  msgsEl.scrollTop = msgsEl.scrollHeight;
+  return d;
+}
+function pushAI(text, think, stream){
+  const wrap = document.createElement('div');
+  wrap.className = 'msg ai';
+  let html = '';
+  if(think) html += `<div class="think on">${think}</div>`;
+  html += '<span class="body"></span>';
+  wrap.innerHTML = html;
+  msgsEl.appendChild(wrap);
+  const body = wrap.querySelector('.body');
+  msgsEl.scrollTop = msgsEl.scrollHeight;
+  if(!stream){ body.textContent = text; return; }
+  let i = 0;
+  const speed = curModel ? curModel.speed : 14;
+  document.getElementById('tokTag').textContent = '生成中';
+  const t = setInterval(()=>{
+    i += 1;
+    body.textContent = text.slice(0, i);
+    msgsEl.scrollTop = msgsEl.scrollHeight;
+    if(i >= text.length){
+      clearInterval(t);
+      document.getElementById('tokTag').textContent = '就绪';
+    }
+  }, speed);
+}
+function answer(q){
+  const low = q.toLowerCase();
+let best = null, bestScore = 0;
+  KB.forEach(item=>{
+    let sc = 0;
+    item.k.forEach(k=>{ if(low.includes(k)) sc += k.length > 1 ? 2 : 1; });
+    if(sc > bestScore){ bestScore = sc; best = item; }
+  });
+  if(best && bestScore >= 2) return best.a;
+  const r = mulberry32(hashStr(q));
+  return FALLBACK[Math.floor(r()*FALLBACK.length)];
+}
+function ask(){
+  const inp = document.getElementById('ask');
+  const q = inp.value.trim();
+  if(!q || !curModel) return;
+  bubble(q, 'me');
+  inp.value = '';
+  const think = '用户在问「' + q.slice(0, 12) + '」…\n先判断这和模型能力、隐私、还是界面有关，再决定怎么答。';
+  setTimeout(()=>pushAI(answer(q), think, true), 260);
+}
+document.getElementById('sendBtn').onclick = ask;
+document.getElementById('ask').addEventListener('keydown', e=>{ if(e.key === 'Enter') ask(); });
+
+const SUGG = ['你能离线用吗？','推荐多大的模型？','能本地出图吗？','情感驱动是什么？'];
+function renderSugg(){
+  const el = document.getElementById('sugg');
+  el.innerHTML = SUGG.map(s=>`<button>${s}</button>`).join('');
+  el.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+if(!curModel){ document.getElementById('ask').placeholder='先在上面加载一个模型'; return; }
+    document.getElementById('ask').value = b.textContent;
+    ask();
+  });
+}
+
+/* ================= 体验版：本地出图 ================= */
+const PALETTES = {
+  rain:  ['#0a1430','#123a6b','#2ea8d6','#7ef0ff','#ff5fa2'],
+  neon:  ['#12061f','#3a0f5c','#8b2fd6','#ff5fd2','#6ef2ff'],
+  forest:['#06140f','#123a24','#2f8f5b','#b8f28a','#ffe9a8'],
+  sunset:['#1a0a12','#5c1230','#d9527a','#ffb36b','#ffe9c9'],
+  night: ['#05070f','#101a33','#33406b','#8fa6d8','#e8eeff'],
+  ink:   ['#0a0a0c','#1b1b22','#3d3d4a','#8e8ea6','#f2f2f7']
+};
+function pickPalette(p){
+  const s = p.toLowerCase();
+  if(/雨|霓虹|赛博|夜街|cyber|neon/.test(s)) return {name:'雨夜霓虹', c:PALETTES.rain};
+  if(/霓虹|紫|粉|赛博|少女/.test(s)) return {name:'赛博霓虹', c:PALETTES.neon};
+  if(/森林|树|草|绿|山/.test(s)) return {name:'森林晨雾', c:PALETTES.forest};
+  if(/日落|黄昏|夕阳|暖|橙/.test(s)) return {name:'黄昏暖光', c:PALETTES.sunset};
+  if(/水墨|黑白|墨|简约/.test(s)) return {name:'水墨极简', c:PALETTES.ink};
+return {name:'深空蓝调', c:PALETTES.night};
+}
+function drawArt(silent){
+  const prompt = document.getElementById('artPrompt').value || '无题';
+  const cv = document.getElementById('artCanvas');
+  const ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const rnd = mulberry32(hashStr(prompt));
+  const pal = pickPalette(prompt);
+  const c = pal.c;
+
+  // 底：竖向渐变
+  const g = ctx.createLinearGradient(0, 0, W * .3, H);
+  g.addColorStop(0, c[1]); g.addColorStop(.55, c[0]); g.addColorStop(1, c[0]);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+
+  // 光斑：两个径向
+  [[.28,.22,.55,c[2]],[.78,.72,.6,c[3]]].forEach(([x,y,r,col])=>{
+    const rg = ctx.createRadialGradient(W*x, H*y, 0, W*x, H*y, W*r);
+    rg.addColorStop(0, hexA(col,.55)); rg.addColorStop(1, hexA(col,0));
+    ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
+  });
+
+  // 主结构：同心弧 + 几何块，模拟「构图」
+  ctx.save();
+  ctx.translate(W * (.35 + rnd() * .3), H * (.4 + rnd() * .2));
+  const rings = 3 + Math.floor(rnd() * 3);
+  for(let i = 0; i < rings; i++){
+ctx.beginPath();
+    ctx.arc(0, 0, W * (.08 + i * .072), rnd() * 6.28, rnd() * 6.28);
+    ctx.strokeStyle = hexA(c[3], .18 + rnd() * .3);
+    ctx.lineWidth = 1 + rnd() * 4;
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  const shapes = 7 + Math.floor(rnd() * 6);
+  for(let i = 0; i < shapes; i++){
+    const x = rnd() * W, y = rnd() * H, s = W * (.02 + rnd() * .12);
+    const col = c[2 + Math.floor(rnd() * (c.length - 2))];
+    ctx.fillStyle = hexA(col, .12 + rnd() * .45);
+    const kind = Math.floor(rnd() * 3);
+    if(kind === 0){
+      ctx.beginPath(); ctx.arc(x, y, s, 0, 6.2832); ctx.fill();
+    } else if(kind === 1){
+      ctx.save(); ctx.translate(x, y); ctx.rotate(rnd() * 3.14);
+      ctx.fillRect(-s, -s * .5, s * 2, s); ctx.restore();
+    } else {
+      ctx.beginPath(); ctx.moveTo(x, y - s); ctx.lineTo(x + s, y + s); ctx.lineTo(x - s, y + s);
+      ctx.closePath(); ctx.fill();
+    }
+  }
+
+  // 斜线：节奏
+  ctx.strokeStyle = hexA(c[4], .28);
+  ctx.lineWidth = 1;
+  for(let i = 0; i < 14; i++){
+const x = -W * .2 + rnd() * W * 1.4;
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + H * .35, H); ctx.stroke();
+  }
+
+  // 颗粒
+  const grains = 2600;
+  for(let i = 0; i < grains; i++){
+    const x = Math.random() * W, y = Math.random() * H;
+    ctx.fillStyle = 'rgba(255,255,255,' + (Math.random() * .06) + ')';
+    ctx.fillRect(x, y, 1, 1);
+  }
+
+  // 暗角
+  const vg = ctx.createRadialGradient(W/2, H/2, W * .25, W/2, H/2, W * .78);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(2,4,10,.72)');
+  ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+
+  document.getElementById('artTag').textContent =
+    'seed=' + hashStr(prompt) + ' · 配色=' + pal.name + ' · ' + shapes + ' 个图形 · 640×640';
+  if(!silent) document.getElementById('artGo').textContent = '再画一张';
+}
+function hexA(hex, a){
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${a})`;
+}
+document.getElementById('copyLink').onclick = async ()=>{
+  const btn = document.getElementById('copyLink');
+  const link = document.querySelector('a[download]').href;
+  try{ await navigator.clipboard.writeText(link); btn.textContent='已复制'; }
+  catch(e){ btn.textContent='长按按钮复制'; }
+  setTimeout(()=>btn.textContent='复制下载链接', 2000);
+};
+document.getElementById('artGo').onclick = ()=>drawArt(false);
+document.getElementById('artSave').onclick = ()=>{
+  const a = document.createElement('a');
+  a.download = 'local-ai-art.png';
+  a.href = document.getElementById('artCanvas').toDataURL('image/png');
+  a.click();
+};
+
+/* ================= 启动 ================= */
+route();
+renderModels();
+renderPick();
+renderSugg();
+drawArt(true);
+</script>
+</body>
+</html>
